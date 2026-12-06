@@ -581,12 +581,16 @@
     let selectedSpeedLimit = 120;
 
     // --- ΧΑΡΤΗΣ ---
+    // --- ΧΑΡΤΗΣ ---
     const map = L.map('map', { zoomControl: false }).setView([currentPos.lat, currentPos.lng], 14);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19
     }).addTo(map);
-
+    
+  attribution: '&copy; OpenStreetMap &copy; CARTO',
+      maxZoom: 19
+    }).addTo(map);
     const carIcon = L.divIcon({ className: 'car-marker', iconSize: [24, 24], iconAnchor: [12, 12] });
     const carMarker = L.marker([currentPos.lat, currentPos.lng], { icon: carIcon }).addTo(map);
     const markersLayer = L.layerGroup().addTo(map);
