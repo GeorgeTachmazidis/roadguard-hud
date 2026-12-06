@@ -1,4 +1,4 @@
-const CACHE_NAME = 'roadguard-hud-v1';
+const CACHE_NAME = 'roadguard-hud-v3';
 const STATIC_ASSETS = [
   './',
   './index.html',

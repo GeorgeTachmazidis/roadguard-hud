@@ -1,4 +1,4 @@
-{
+ {
   "name": "RoadGuard HUD",
   "short_name": "RoadGuard",
   "description": "Προσωπικός εντοπιστής σημείων ελέγχου & HUD για οδήγηση",
@@ -9,9 +9,15 @@
   "orientation": "any",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%230b0f17'/%3E%3Ccircle cx='256' cy='272' r='175' fill='none' stroke='%231e3a5f' stroke-width='10'/%3E%3Ccircle cx='256' cy='272' r='115' fill='none' stroke='%232563eb' stroke-opacity='0.55' stroke-width='8' stroke-dasharray='14 10'/%3E%3Cpath d='M256 272 L382 146 A178 178 0 0 1 434 272 Z' fill='%2338bdf8' fill-opacity='0.22'/%3E%3Cline x1='256' y1='272' x2='382' y2='146' stroke='%2338bdf8' stroke-width='8' stroke-linecap='round'/%3E%3Cg transform='translate(106, 152)'%3E%3Crect x='112' y='44' width='76' height='26' rx='8' fill='%23334155'/%3E%3Crect x='138' y='24' width='24' height='22' rx='5' fill='%2364748b'/%3E%3Crect x='14' y='34' width='96' height='128' rx='26' fill='%230f172a' stroke='%23f8fafc' stroke-width='10'/%3E%3Crect x='190' y='34' width='96' height='128' rx='26' fill='%230f172a' stroke='%23f8fafc' stroke-width='10'/%3E%3Ccircle cx='62' cy='98' r='26' fill='%230284c7'/%3E%3Ccircle cx='238' cy='98' r='26' fill='%230284c7'/%3E%3Ccircle cx='53' cy='89' r='8' fill='%23e0f2fe'/%3E%3Ccircle cx='229' cy='89' r='8' fill='%23e0f2fe'/%3E%3C/g%3E%3Ccircle cx='356' cy='356' r='20' fill='%23ef4444'/%3E%3Ccircle cx='356' cy='356' r='34' fill='none' stroke='%23ef4444' stroke-width='6' stroke-opacity='0.7'/%3E%3C/svg%3E",
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]
