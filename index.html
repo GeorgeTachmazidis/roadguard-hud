@@ -1,0 +1,1228 @@
+ <!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f17" />
+  <title>RoadGuard HUD</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%230b0f17'/%3E%3Ccircle cx='256' cy='272' r='175' fill='none' stroke='%231e3a5f' stroke-width='10'/%3E%3Ccircle cx='256' cy='272' r='115' fill='none' stroke='%232563eb' stroke-opacity='0.55' stroke-width='8' stroke-dasharray='14 10'/%3E%3Cpath d='M256 272 L382 146 A178 178 0 0 1 434 272 Z' fill='%2338bdf8' fill-opacity='0.22'/%3E%3Cline x1='256' y1='272' x2='382' y2='146' stroke='%2338bdf8' stroke-width='8' stroke-linecap='round'/%3E%3Cg transform='translate(106, 152)'%3E%3Crect x='112' y='44' width='76' height='26' rx='8' fill='%23334155'/%3E%3Crect x='138' y='24' width='24' height='22' rx='5' fill='%2364748b'/%3E%3Crect x='14' y='34' width='96' height='128' rx='26' fill='%230f172a' stroke='%23f8fafc' stroke-width='10'/%3E%3Crect x='190' y='34' width='96' height='128' rx='26' fill='%230f172a' stroke='%23f8fafc' stroke-width='10'/%3E%3Ccircle cx='62' cy='98' r='26' fill='%230284c7'/%3E%3Ccircle cx='238' cy='98' r='26' fill='%230284c7'/%3E%3Ccircle cx='53' cy='89' r='8' fill='%23e0f2fe'/%3E%3Ccircle cx='229' cy='89' r='8' fill='%23e0f2fe'/%3E%3C/g%3E%3Ccircle cx='356' cy='356' r='20' fill='%23ef4444'/%3E%3Ccircle cx='356' cy='356' r='34' fill='none' stroke='%23ef4444' stroke-width='6' stroke-opacity='0.7'/%3E%3C/svg%3E" />
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+
+  <style>
+    :root {
+      --bg-dark: #0b0f17;
+      --panel-bg: #131a26;
+      --card-bg: #0f172a;
+      --border-color: #233044;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-green: #22c55e;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+      --accent-purple: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (orientation: landscape) {
+      body { flex-direction: row; }
+      #map-container { width: 60%; height: 100%; }
+      #hud-panel {
+        width: 40%;
+        height: 100%;
+        border-left: 2px solid var(--border-color);
+        border-top: none !important;
+      }
+    }
+
+    #map-container {
+      width: 100%;
+      height: 60%;
+      position: relative;
+      z-index: 1;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      background: #0b0f17;
+    }
+
+    .map-hint {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      z-index: 500;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    #hud-panel {
+      width: 100%;
+      height: 40%;
+      background-color: var(--panel-bg);
+      border-top: 2px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 16px;
+      transition: background-color 0.3s ease;
+      z-index: 2;
+    }
+
+    #hud-panel.alert-warning {
+      background-color: #451a03;
+      border-color: var(--accent-amber);
+    }
+
+    #hud-panel.alert-danger {
+      background-color: #450a0a;
+      border-color: var(--accent-red);
+      animation: pulseBg 1s infinite alternate;
+    }
+
+    @keyframes pulseBg {
+      from { background-color: #450a0a; }
+      to { background-color: #7f1d1d; }
+    }
+
+    .hud-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      font-weight: 600;
+      font-size: 0.8rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-red);
+    }
+    .dot.active { background: var(--accent-green); box-shadow: 0 0 8px var(--accent-green); }
+
+    .hud-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 12px;
+    }
+
+    .speed-box { text-align: center; }
+
+    .speed-value {
+      font-size: clamp(3rem, 7vw, 5.2rem);
+      font-weight: 800;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -2px;
+    }
+
+    .speed-unit {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .limit-sign {
+      width: clamp(72px, 12vw, 96px);
+      height: clamp(72px, 12vw, 96px);
+      border-radius: 50%;
+      background: #ffffff;
+      border: 8px solid #dc2626;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(1.8rem, 4vw, 2.5rem);
+      font-weight: 900;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+      flex-shrink: 0;
+    }
+
+    .limit-sign.inactive {
+      opacity: 0.25;
+      border-color: #64748b;
+    }
+
+    .alert-info {
+      text-align: center;
+      background: rgba(0,0,0,0.3);
+      padding: 8px 12px;
+      border-radius: 10px;
+      min-height: 54px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .alert-title {
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--accent-blue);
+    }
+
+    .alert-warning .alert-title { color: #fcd34d; }
+    .alert-danger .alert-title { color: #fca5a5; }
+
+    .alert-sub {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .hud-actions {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, opacity 0.2s;
+    }
+
+    button:active { transform: scale(0.96); }
+
+    .btn-add { background: var(--accent-blue); color: #082f49; font-size: 1.05rem; }
+    .btn-sim { background: #1e293b; color: var(--text-main); border: 1px solid #334155; }
+    .btn-sim.running { background: var(--accent-green); color: #052e16; }
+    .btn-menu { background: #1e293b; color: var(--text-main); border: 1px solid #334155; }
+
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 999;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .modal-content {
+      background: var(--panel-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      max-width: 620px;
+      margin: 0 auto;
+      padding: 18px;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .point-item {
+      background: var(--card-bg);
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-left: 4px solid var(--accent-red);
+    }
+
+    .point-item.portable_zone { border-left-color: var(--accent-amber); }
+    .point-item.average_zone { border-left-color: var(--accent-purple); }
+    .point-item.info_only { border-left-color: var(--accent-blue); }
+
+    .item-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-sm {
+      padding: 8px 11px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+    }
+
+    .btn-edit-sm { background: #1e293b; color: #38bdf8; border: 1px solid #334155; }
+    .btn-danger-sm { background: #7f1d1d; color: #fecaca; }
+
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    input[type="text"], select {
+      width: 100%;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 1rem;
+    }
+
+    .speed-pills {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+    }
+
+    .speed-pill {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 10px 4px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 0.95rem;
+    }
+
+    .speed-pill.selected {
+      background: #dc2626;
+      border-color: #f87171;
+      color: #fff;
+    }
+
+    .range-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent-blue);
+    }
+
+    .io-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .audio-box {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .car-marker {
+      width: 24px;
+      height: 24px;
+      background: #38bdf8;
+      border: 3px solid #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 0 15px #38bdf8;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="map-container">
+    <div class="map-hint">💡 Κλικ στον χάρτη για προσθήκη σημείου</div>
+    <div id="map"></div>
+  </div>
+
+  <div id="hud-panel">
+    <div class="hud-header">
+      <div class="badge">
+        <span class="dot" id="gps-dot"></span>
+        <span id="gps-status">Αναμονή GPS...</span>
+      </div>
+      <div class="badge" id="heading-badge">Πορεία: ---°</div>
+      <div class="badge" id="voice-toggle" style="cursor:pointer;">🔊 Ήχος: ON</div>
+    </div>
+
+    <div class="hud-main">
+      <div class="speed-box">
+        <div class="speed-value" id="speed-display">0</div>
+        <div class="speed-unit">km/h</div>
+      </div>
+
+      <div class="limit-sign inactive" id="limit-sign">120</div>
+    </div>
+
+    <div class="alert-info">
+      <div class="alert-title" id="alert-title">Δρόμος Ελεύθερος</div>
+      <div class="alert-sub" id="alert-sub">Παρακολούθηση ενεργή</div>
+    </div>
+
+    <div class="hud-actions">
+      <button class="btn-add" id="btn-add-point">📍 + ΣΗΜΕΙΟ</button>
+      <button class="btn-sim" id="btn-sim">▶ Δοκιμή</button>
+      <button class="btn-menu" id="btn-open-modal">⚙️ Βάση</button>
+    </div>
+  </div>
+
+  <!-- Modal 1: Λίστα Βάσης, JSON, GPX & Ήχος -->
+  <div id="modal-list" class="modal-overlay">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Βάση Σημείων (<span id="points-count">0</span>)</h2>
+        <button class="btn-menu btn-sm" id="btn-close-list">✕ Κλείσιμο</button>
+      </div>
+
+      <div id="points-list" style="max-height: 36vh; overflow-y: auto;"></div>
+
+      <div class="io-controls">
+        <button class="btn-add btn-sm" id="btn-export">⬇️ Εξαγωγή JSON</button>
+        <label class="btn-menu btn-sm" style="cursor:pointer; display:inline-flex; align-items:center;">
+          ⬆️ Εισαγωγή JSON
+          <input type="file" id="file-import-json" accept=".json" style="display:none;" />
+        </label>
+        <label class="btn-menu btn-sm" style="cursor:pointer; display:inline-flex; align-items:center; border-color:#22c55e; color:#86efac;">
+          🗺️ Εισαγωγή GPX
+          <input type="file" id="file-import-gpx" accept=".gpx,application/gpx+xml,text/xml" style="display:none;" />
+        </label>
+        <button class="btn-danger-sm btn-sm" id="btn-reset-demo">Επαναφορά Δείγματος</button>
+      </div>
+
+      <!-- Ενότητα Ήχου & Φωνής -->
+      <div class="audio-box">
+        <div class="form-group">
+          <label>Τρόπος Ειδοποίησης</label>
+          <select id="sound-mode-select">
+            <option value="voice_beep">🔊 Φωνή + Μπιπ</option>
+            <option value="beep_only">🔔 Μόνο Μπιπ (Χωρίς φωνή)</option>
+            <option value="voice_only">🗣️ Μόνο Φωνή</option>
+            <option value="mute">🔇 Σίγαση</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Φωνή Συστήματος</label>
+          <select id="voice-select">
+            <option value="">Αυτόματη ελληνική φωνή</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Τόνος (Pitch): <span id="lbl-pitch" style="color:#38bdf8;">1.08</span></label>
+          <input type="range" id="edit-pitch" min="0.75" max="1.35" step="0.02" value="1.08" style="width:100%;" />
+        </div>
+
+        <div class="form-group">
+          <label>Ταχύτητα Ομιλίας (Rate): <span id="lbl-rate" style="color:#38bdf8;">0.96</span></label>
+          <input type="range" id="edit-rate" min="0.75" max="1.25" step="0.02" value="0.96" style="width:100%;" />
+        </div>
+
+        <button type="button" class="btn-sim btn-sm" id="btn-test-audio" style="width:100%;">
+          🔊 Δοκιμή Ειδοποίησης
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Επεξεργασία / Προσθήκη Σημείου -->
+  <div id="modal-edit" class="modal-overlay">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="edit-modal-title">Επεξεργασία Σημείου</h2>
+        <button class="btn-menu btn-sm" id="btn-close-edit">✕ Άκυρο</button>
+      </div>
+
+      <input type="hidden" id="edit-id" />
+      <input type="hidden" id="edit-lat" />
+      <input type="hidden" id="edit-lng" />
+
+      <div class="form-group">
+        <label>Ονομασία / Περιγραφή</label>
+        <input type="text" id="edit-name" placeholder="π.χ. ΠΑΘΕ — Κόμβος Κατερίνης" />
+      </div>
+
+      <div class="form-group">
+        <label>Τύπος Ελέγχου</label>
+        <select id="edit-type">
+          <option value="speed_cam">🔴 Σταθερή Κάμερα / Ραντάρ (Ειδοποίηση)</option>
+          <option value="portable_zone">🟠 Ζώνη Φορητού Ραντάρ (Ειδοποίηση)</option>
+          <option value="average_zone">🟣 Ζώνη Μέσης Ταχύτητας (Ειδοποίηση)</option>
+          <option value="info_only">🔵 Κάμερα Κυκλοφορίας (Μόνο στον χάρτη)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Όριο Ταχύτητας (km/h)</label>
+        <div class="speed-pills" id="speed-pills">
+          <button type="button" class="speed-pill" data-val="80">80</button>
+          <button type="button" class="speed-pill" data-val="90">90</button>
+          <button type="button" class="speed-pill" data-val="100">100</button>
+          <button type="button" class="speed-pill" data-val="110">110</button>
+          <button type="button" class="speed-pill selected" data-val="120">120</button>
+          <button type="button" class="speed-pill" data-val="130">130</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Κατεύθυνση Ρεύματος: <span id="lbl-bearing" style="color:#38bdf8;">0°</span></label>
+        <div class="range-row">
+          <input type="range" id="edit-bearing" min="0" max="359" value="0" />
+          <button type="button" class="btn-menu btn-sm" id="btn-flip-bearing">🔄 Αντιστροφή 180°</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Απόσταση Προειδοποίησης: <span id="lbl-dist" style="color:#38bdf8;">1200 μ.</span></label>
+        <input type="range" id="edit-dist" min="400" max="3000" step="100" value="1200" style="width:100%;" />
+      </div>
+
+      <button class="btn-add" id="btn-save-point" style="width:100%; margin-top:8px;">💾 Αποθήκευση Αλλαγών</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <script>
+    const TYPE_LABELS = {
+      speed_cam: 'Σταθερό Ραντάρ',
+      portable_zone: 'Ζώνη Φορητού',
+      average_zone: 'Μέση Ταχύτητα',
+      info_only: 'Κάμερα Κυκλοφορίας'
+    };
+
+    const TYPE_COLORS = {
+      speed_cam: '#ef4444',
+      portable_zone: '#f59e0b',
+      average_zone: '#a855f7',
+      info_only: '#38bdf8'
+    };
+
+    const DEFAULT_POINTS = [
+      {
+        id: "demo-1",
+        name: "ΠΑΘΕ — Δοκιμαστικό Σημείο Ελέγχου",
+        lat: 40.6650,
+        lng: 22.8450,
+        bearing: 315,
+        tolerance: 35,
+        speedLimit: 110,
+        alertDist: 1200,
+        type: "speed_cam"
+      },
+      {
+        id: "demo-2",
+        name: "ΠΑΘΕ — Ζώνη Φορητού Ραντάρ",
+        lat: 40.3100,
+        lng: 22.5400,
+        bearing: 180,
+        tolerance: 40,
+        speedLimit: 120,
+        alertDist: 1800,
+        type: "portable_zone"
+      }
+    ];
+
+    let points = JSON.parse(localStorage.getItem('roadguard_points')) || DEFAULT_POINTS;
+    let voiceEnabled = localStorage.getItem('roadguard_sound_mode') !== 'mute';
+    let alertSoundMode = localStorage.getItem('roadguard_sound_mode') || 'voice_beep';
+    let speechPitch = Number(localStorage.getItem('roadguard_pitch')) || 1.08;
+    let speechRate = Number(localStorage.getItem('roadguard_rate')) || 0.96;
+    let selectedVoiceURI = localStorage.getItem('roadguard_voice_uri') || '';
+    const customAudioUrl = './vip.mp3';
+
+    let spokenAlerts = new Set();
+    let currentPos = { lat: 40.6520, lng: 22.8620, speed: 0, heading: 315 };
+    let simInterval = null;
+    let selectedSpeedLimit = 120;
+
+    // --- ΧΑΡΤΗΣ ---
+    const map = L.map('map', { zoomControl: false }).setView([currentPos.lat, currentPos.lng], 14);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      maxZoom: 19
+    }).addTo(map);
+
+    const carIcon = L.divIcon({ className: 'car-marker', iconSize: [24, 24], iconAnchor: [12, 12] });
+    const carMarker = L.marker([currentPos.lat, currentPos.lng], { icon: carIcon }).addTo(map);
+    const markersLayer = L.layerGroup().addTo(map);
+
+    function renderMarkersOnMap() {
+      markersLayer.clearLayers();
+      points.forEach((pt) => {
+        const color = TYPE_COLORS[pt.type] || '#ef4444';
+
+        if (pt.type !== 'info_only') {
+          L.circle([pt.lat, pt.lng], {
+            radius: pt.alertDist,
+            color: color,
+            weight: 1,
+            opacity: 0.35,
+            fillColor: color,
+            fillOpacity: 0.06,
+            interactive: false
+          }).addTo(markersLayer);
+        }
+
+        const marker = L.circleMarker([pt.lat, pt.lng], {
+          radius: 10,
+          fillColor: color,
+          color: '#ffffff',
+          weight: 2,
+          opacity: 1,
+          fillOpacity: 0.95
+        }).addTo(markersLayer);
+
+        marker.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          openEditModal(pt);
+        });
+      });
+    }
+    renderMarkersOnMap();
+
+    map.on('click', (e) => {
+      openEditModal({
+        id: 'pt-' + Date.now(),
+        name: `Σημείο Χάρτη (${new Date().toLocaleDateString('el-GR')})`,
+        lat: Number(e.latlng.lat.toFixed(6)),
+        lng: Number(e.latlng.lng.toFixed(6)),
+        bearing: currentPos.heading || 0,
+        tolerance: 35,
+        speedLimit: 120,
+        alertDist: 1200,
+        type: 'speed_cam',
+        isNew: true
+      });
+    });
+
+    // --- ΜΑΘΗΜΑΤΙΚΑ ---
+    function getDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371e3;
+      const φ1 = lat1 * Math.PI / 180;
+      const φ2 = lat2 * Math.PI / 180;
+      const Δφ = (lat2 - lat1) * Math.PI / 180;
+      const Δλ = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(Δφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function getBearing(lat1, lon1, lat2, lon2) {
+      const φ1 = lat1 * Math.PI / 180;
+      const φ2 = lat2 * Math.PI / 180;
+      const Δλ = (lon2 - lon1) * Math.PI / 180;
+      const y = Math.sin(Δλ) * Math.cos(φ2);
+      const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+
+    function angleDifference(a, b) {
+      let diff = Math.abs(a - b) % 360;
+      return diff > 180 ? 360 - diff : diff;
+    }
+
+    // --- ΦΩΝΗ & WEB AUDIO CHIME ---
+    function syncSoundToggleBadge() {
+      const badge = document.getElementById('voice-toggle');
+      const isMuted = !voiceEnabled || alertSoundMode === 'mute';
+      badge.textContent = isMuted ? '🔇 Ήχος: OFF' : '🔊 Ήχος: ON';
+    }
+    syncSoundToggleBadge();
+
+    function playChime(urgent = false) {
+      if (!voiceEnabled || alertSoundMode === 'mute' || alertSoundMode === 'voice_only') return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const notes = urgent ? [880, 1046.5, 880] : [659.25, 783.99];
+
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.13);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.14);
+        });
+      } catch (e) {}
+    }
+
+    function populateVoicesList() {
+      const selectEl = document.getElementById('voice-select');
+      if (!selectEl || !('speechSynthesis' in window)) return;
+      const voices = window.speechSynthesis.getVoices();
+      if (!voices.length) return;
+
+      const sorted = [...voices].sort((a, b) => {
+        const aEl = a.lang.toLowerCase().startsWith('el') ? 0 : 1;
+        const bEl = b.lang.toLowerCase().startsWith('el') ? 0 : 1;
+        return aEl - bEl || a.name.localeCompare(b.name);
+      });
+
+      selectEl.innerHTML = '';
+      sorted.forEach((v) => {
+        const opt = document.createElement('option');
+        opt.value = v.voiceURI;
+        opt.textContent = `${v.name} (${v.lang})`;
+        if (v.voiceURI === selectedVoiceURI) opt.selected = true;
+        selectEl.appendChild(opt);
+      });
+
+      if (!selectedVoiceURI) {
+        const firstGreek = sorted.find(v => v.lang.toLowerCase().startsWith('el'));
+        if (firstGreek) {
+          selectedVoiceURI = firstGreek.voiceURI;
+          selectEl.value = selectedVoiceURI;
+          localStorage.setItem('roadguard_voice_uri', selectedVoiceURI);
+        }
+      }
+    }
+
+    if ('speechSynthesis' in window) {
+      populateVoicesList();
+      window.speechSynthesis.onvoiceschanged = populateVoicesList;
+    }
+
+    function speakNatural(text, urgent = false) {
+      playChime(urgent);
+      if (!voiceEnabled || alertSoundMode === 'mute' || alertSoundMode === 'beep_only') return;
+      if (!('speechSynthesis' in window)) return;
+
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'el-GR';
+      utterance.pitch = speechPitch;
+      utterance.rate = speechRate;
+
+      const voices = window.speechSynthesis.getVoices();
+      const chosen = voices.find(v => v.voiceURI === selectedVoiceURI) ||
+                     voices.find(v => v.lang.toLowerCase().startsWith('el'));
+      if (chosen) utterance.voice = chosen;
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function playVipFinale() {
+      if (!customAudioUrl) return;
+      const audio = new Audio(customAudioUrl);
+      audio.volume = 0.85;
+      audio.play().catch(() => {});
+    }
+
+    // --- ΤΗΛΕΜΕΤΡΙΑ & ΕΙΔΟΠΟΙΗΣΕΙΣ ---
+    function updateTelemetry(lat, lng, speedKmh, headingDeg) {
+      if ((headingDeg === null || isNaN(headingDeg)) && (lat !== currentPos.lat || lng !== currentPos.lng)) {
+        headingDeg = Math.round(getBearing(currentPos.lat, currentPos.lng, lat, lng));
+      }
+      currentPos = {
+        lat,
+        lng,
+        speed: Math.round(speedKmh || 0),
+        heading: headingDeg !== null && !isNaN(headingDeg) ? Math.round(headingDeg) : currentPos.heading
+      };
+
+      carMarker.setLatLng([lat, lng]);
+      map.panTo([lat, lng], { animate: true, duration: 0.5 });
+
+      document.getElementById('speed-display').textContent = currentPos.speed;
+      document.getElementById('heading-badge').textContent = `Πορεία: ${currentPos.heading}°`;
+
+      checkProximityAlerts();
+    }
+
+    function checkProximityAlerts() {
+      const hud = document.getElementById('hud-panel');
+      const limitSign = document.getElementById('limit-sign');
+      const alertTitle = document.getElementById('alert-title');
+      const alertSub = document.getElementById('alert-sub');
+
+      let closestAlert = null;
+      let minDistance = Infinity;
+
+      points.forEach(pt => {
+        if (pt.type === 'info_only') return;
+
+        const dist = getDistanceMeters(currentPos.lat, currentPos.lng, pt.lat, pt.lng);
+        const bearingToCam = getBearing(currentPos.lat, currentPos.lng, pt.lat, pt.lng);
+        const tol = pt.type === 'portable_zone' || pt.type === 'average_zone' ? 45 : (pt.tolerance || 35);
+
+        const sameDirection = angleDifference(currentPos.heading, pt.bearing) <= tol;
+        const isAhead = angleDifference(currentPos.heading, bearingToCam) <= 70;
+
+        if (dist <= pt.alertDist && sameDirection && isAhead) {
+          if (dist < minDistance) {
+            minDistance = dist;
+            closestAlert = { ...pt, distance: Math.round(dist) };
+          }
+        } else if (dist > pt.alertDist + 200) {
+          spokenAlerts.delete(pt.id);
+        }
+      });
+
+      if (closestAlert) {
+        const isOverSpeed = currentPos.speed > closestAlert.speedLimit;
+        hud.className = isOverSpeed ? 'alert-danger' : 'alert-warning';
+        limitSign.classList.remove('inactive');
+        limitSign.textContent = closestAlert.speedLimit;
+
+        const typeTag = TYPE_LABELS[closestAlert.type] || 'Έλεγχος';
+        alertTitle.textContent = `⚠️ ${closestAlert.name}`;
+        alertSub.textContent = `${typeTag} • Σε ${closestAlert.distance} μ. • Όριο ${closestAlert.speedLimit} km/h`;
+
+        if (!spokenAlerts.has(closestAlert.id)) {
+          spokenAlerts.add(closestAlert.id);
+          const roundedDist = Math.max(100, Math.round(closestAlert.distance / 100) * 100);
+          speakNatural(`Προσοχή, ${typeTag} σε ${roundedDist} μέτρα. Όριο ${closestAlert.speedLimit}.`, isOverSpeed);
+        }
+      } else {
+        hud.className = '';
+        limitSign.classList.add('inactive');
+        limitSign.textContent = '120';
+        alertTitle.textContent = 'Δρόμος Ελεύθερος';
+        alertSub.textContent = `Ενεργά σημεία στη βάση: ${points.length}`;
+      }
+    }
+
+    // --- GPS & WAKE LOCK ---
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) await navigator.wakeLock.request('screen');
+      } catch (e) {}
+    }
+
+    if ('geolocation' in navigator) {
+      navigator.geolocation.watchPosition(
+        (pos) => {
+          if (simInterval) return;
+          document.getElementById('gps-dot').classList.add('active');
+          document.getElementById('gps-status').textContent = 'GPS Ενεργό';
+          const speedKmh = pos.coords.speed ? pos.coords.speed * 3.6 : 0;
+          updateTelemetry(pos.coords.latitude, pos.coords.longitude, speedKmh, pos.coords.heading);
+          requestWakeLock();
+        },
+        () => { document.getElementById('gps-status').textContent = 'GPS Χωρίς Σήμα'; },
+        { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+      );
+    }
+
+    // --- SIMULATION ---
+    document.getElementById('btn-sim').addEventListener('click', function() {
+      if (simInterval) {
+        clearInterval(simInterval);
+        simInterval = null;
+        this.textContent = '▶ Δοκιμή';
+        this.classList.remove('running');
+        document.getElementById('gps-status').textContent = 'Τέλος Δοκιμής';
+        playVipFinale();
+        return;
+      }
+
+      let simLat = 40.6540;
+      let simLng = 22.8595;
+      spokenAlerts.clear();
+
+      this.textContent = '⏹ Στοπ';
+      this.classList.add('running');
+      document.getElementById('gps-dot').classList.add('active');
+      document.getElementById('gps-status').textContent = 'Προσομοίωση';
+
+      simInterval = setInterval(() => {
+        simLat += 0.00021;
+        simLng -= 0.00028;
+        const testSpeed = simLat > 40.6600 ? 124 : 108;
+        updateTelemetry(simLat, simLng, testSpeed, 315);
+      }, 1000);
+    });
+
+    // --- ΓΡΗΓΟΡΗ ΚΑΤΑΧΩΡΗΣΗ ---
+    document.getElementById('btn-add-point').addEventListener('click', () => {
+      const newPoint = {
+        id: 'pt-' + Date.now(),
+        name: `Νέο Σημείο (${new Date().toLocaleTimeString('el-GR', {hour:'2-digit', minute:'2-digit'})})`,
+        lat: Number(currentPos.lat.toFixed(6)),
+        lng: Number(currentPos.lng.toFixed(6)),
+        bearing: currentPos.heading || 0,
+        tolerance: 35,
+        speedLimit: 120,
+        alertDist: 1200,
+        type: 'speed_cam'
+      };
+      points.push(newPoint);
+      savePoints();
+      renderMarkersOnMap();
+      speakNatural('Καταχωρήθηκε.');
+
+      const btn = document.getElementById('btn-add-point');
+      const oldText = btn.textContent;
+      btn.textContent = '✅ Αποθηκεύτηκε!';
+      setTimeout(() => btn.textContent = oldText, 1500);
+    });
+
+    // --- MODAL ΕΠΕΞΕΡΓΑΣΙΑΣ ---
+    function openEditModal(pt) {
+      document.getElementById('edit-modal-title').textContent = pt.isNew ? 'Νέο Σημείο στον Χάρτη' : 'Επεξεργασία Σημείου';
+      document.getElementById('edit-id').value = pt.id;
+      document.getElementById('edit-lat').value = pt.lat;
+      document.getElementById('edit-lng').value = pt.lng;
+      document.getElementById('edit-name').value = pt.name;
+      document.getElementById('edit-type').value = pt.type || 'speed_cam';
+
+      selectedSpeedLimit = pt.speedLimit || 120;
+      document.querySelectorAll('.speed-pill').forEach(btn => {
+        btn.classList.toggle('selected', Number(btn.dataset.val) === selectedSpeedLimit);
+      });
+
+      const bearingVal = pt.bearing || 0;
+      document.getElementById('edit-bearing').value = bearingVal;
+      document.getElementById('lbl-bearing').textContent = `${bearingVal}°`;
+
+      const distVal = pt.alertDist || 1200;
+      document.getElementById('edit-dist').value = distVal;
+      document.getElementById('lbl-dist').textContent = `${distVal} μ.`;
+
+      document.getElementById('modal-edit').style.display = 'block';
+    }
+
+    document.querySelectorAll('.speed-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedSpeedLimit = Number(btn.dataset.val);
+        document.querySelectorAll('.speed-pill').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+      });
+    });
+
+    document.getElementById('edit-bearing').addEventListener('input', (e) => {
+      document.getElementById('lbl-bearing').textContent = `${e.target.value}°`;
+    });
+
+    document.getElementById('btn-flip-bearing').addEventListener('click', () => {
+      const slider = document.getElementById('edit-bearing');
+      const flipped = (Number(slider.value) + 180) % 360;
+      slider.value = flipped;
+      document.getElementById('lbl-bearing').textContent = `${flipped}°`;
+    });
+
+    document.getElementById('edit-dist').addEventListener('input', (e) => {
+      document.getElementById('lbl-dist').textContent = `${e.target.value} μ.`;
+    });
+
+    document.getElementById('btn-save-point').addEventListener('click', () => {
+      const id = document.getElementById('edit-id').value;
+      const updated = {
+        id,
+        name: document.getElementById('edit-name').value.trim() || 'Σημείο Ελέγχου',
+        lat: Number(document.getElementById('edit-lat').value),
+        lng: Number(document.getElementById('edit-lng').value),
+        type: document.getElementById('edit-type').value,
+        speedLimit: selectedSpeedLimit,
+        bearing: Number(document.getElementById('edit-bearing').value),
+        alertDist: Number(document.getElementById('edit-dist').value),
+        tolerance: 35
+      };
+
+      const existingIdx = points.findIndex(p => p.id === id);
+      if (existingIdx >= 0) {
+        points[existingIdx] = updated;
+      } else {
+        points.push(updated);
+      }
+
+      savePoints();
+      renderMarkersOnMap();
+      renderPointsList();
+      document.getElementById('modal-edit').style.display = 'none';
+    });
+
+    document.getElementById('btn-close-edit').addEventListener('click', () => {
+      document.getElementById('modal-edit').style.display = 'none';
+    });
+
+    // --- ΛΙΣΤΑ ΒΑΣΗΣ, JSON, GPX & ΡΥΘΜΙΣΕΙΣ ΗΧΟΥ ---
+    function savePoints() {
+      localStorage.setItem('roadguard_points', JSON.stringify(points));
+      checkProximityAlerts();
+    }
+
+    function renderPointsList() {
+      const list = document.getElementById('points-list');
+      document.getElementById('points-count').textContent = points.length;
+      list.innerHTML = '';
+
+      points.forEach((pt, idx) => {
+        const div = document.createElement('div');
+        div.className = `point-item ${pt.type || 'speed_cam'}`;
+        div.innerHTML = `
+          <div>
+            <strong>${pt.name}</strong><br>
+            <span style="color:#94a3b8; font-size:0.8rem;">
+              ${TYPE_LABELS[pt.type] || 'Ραντάρ'} • Όριο: <b>${pt.speedLimit}</b> km/h • Πορεία: ${pt.bearing}° • Ακτίνα: ${pt.alertDist}μ.
+            </span>
+          </div>
+          <div class="item-actions">
+            <button class="btn-edit-sm btn-sm" onclick="editPointByIndex(${idx})">✏️</button>
+            <button class="btn-danger-sm btn-sm" onclick="deletePoint(${idx})">🗑️</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    window.editPointByIndex = function(index) {
+      openEditModal(points[index]);
+    };
+
+    window.deletePoint = function(index) {
+      points.splice(index, 1);
+      savePoints();
+      renderMarkersOnMap();
+      renderPointsList();
+    };
+
+    function syncAudioControlsUI() {
+      document.getElementById('sound-mode-select').value = alertSoundMode;
+      document.getElementById('edit-pitch').value = speechPitch;
+      document.getElementById('lbl-pitch').textContent = speechPitch.toFixed(2);
+      document.getElementById('edit-rate').value = speechRate;
+      document.getElementById('lbl-rate').textContent = speechRate.toFixed(2);
+      populateVoicesList();
+    }
+
+    document.getElementById('btn-open-modal').addEventListener('click', () => {
+      renderPointsList();
+      syncAudioControlsUI();
+      document.getElementById('modal-list').style.display = 'block';
+    });
+
+    document.getElementById('btn-close-list').addEventListener('click', () => {
+      document.getElementById('modal-list').style.display = 'none';
+    });
+
+    document.getElementById('voice-toggle').addEventListener('click', function() {
+      voiceEnabled = !voiceEnabled;
+      if (voiceEnabled && alertSoundMode === 'mute') {
+        alertSoundMode = 'voice_beep';
+        localStorage.setItem('roadguard_sound_mode', alertSoundMode);
+      }
+      syncSoundToggleBadge();
+    });
+
+    document.getElementById('sound-mode-select').addEventListener('change', (e) => {
+      alertSoundMode = e.target.value;
+      voiceEnabled = alertSoundMode !== 'mute';
+      localStorage.setItem('roadguard_sound_mode', alertSoundMode);
+      syncSoundToggleBadge();
+    });
+
+    document.getElementById('voice-select').addEventListener('change', (e) => {
+      selectedVoiceURI = e.target.value;
+      localStorage.setItem('roadguard_voice_uri', selectedVoiceURI);
+    });
+
+    document.getElementById('edit-pitch').addEventListener('input', (e) => {
+      speechPitch = Number(e.target.value);
+      document.getElementById('lbl-pitch').textContent = speechPitch.toFixed(2);
+      localStorage.setItem('roadguard_pitch', String(speechPitch));
+    });
+
+    document.getElementById('edit-rate').addEventListener('input', (e) => {
+      speechRate = Number(e.target.value);
+      document.getElementById('lbl-rate').textContent = speechRate.toFixed(2);
+      localStorage.setItem('roadguard_rate', String(speechRate));
+    });
+
+    document.getElementById('btn-test-audio').addEventListener('click', () => {
+      voiceEnabled = true;
+      if (alertSoundMode === 'mute') {
+        alertSoundMode = 'voice_beep';
+        document.getElementById('sound-mode-select').value = alertSoundMode;
+        localStorage.setItem('roadguard_sound_mode', alertSoundMode);
+      }
+      syncSoundToggleBadge();
+      speakNatural('Προσοχή, σημείο ελέγχου σε χίλια διακόσια μέτρα. Όριο εκατόν είκοσι.', false);
+    });
+
+    document.getElementById('btn-export').addEventListener('click', () => {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(points, null, 2));
+      const dlAnchor = document.createElement('a');
+      dlAnchor.setAttribute("href", dataStr);
+      dlAnchor.setAttribute("download", `roadguard_backup_${new Date().toISOString().slice(0,10)}.json`);
+      document.body.appendChild(dlAnchor);
+      dlAnchor.click();
+      dlAnchor.remove();
+    });
+
+    document.getElementById('file-import-json').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const imported = JSON.parse(event.target.result);
+          if (Array.isArray(imported)) {
+            points = imported;
+            savePoints();
+            renderMarkersOnMap();
+            renderPointsList();
+            alert(`Εισήχθησαν επιτυχώς ${points.length} σημεία!`);
+          }
+        } catch (err) {
+          alert('Σφάλμα κατά την ανάγνωση του αρχείου JSON.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    function parseGpxText(xmlText) {
+      const parser = new DOMParser();
+      const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
+      if (xmlDoc.getElementsByTagName('parsererror').length > 0) {
+        throw new Error('Μη έγκυρο αρχείο XML/GPX');
+      }
+
+      const wpts = Array.from(xmlDoc.getElementsByTagName('wpt'));
+      const parsed = [];
+
+      wpts.forEach((wpt, i) => {
+        const lat = parseFloat(wpt.getAttribute('lat'));
+        const lon = parseFloat(wpt.getAttribute('lon'));
+        if (isNaN(lat) || isNaN(lon)) return;
+
+        const nameEl = wpt.getElementsByTagName('name')[0];
+        const descEl = wpt.getElementsByTagName('desc')[0];
+        const rawName = (nameEl && nameEl.textContent ? nameEl.textContent.trim() : '') || `GPX Σημείο #${i + 1}`;
+        const rawDesc = descEl && descEl.textContent ? descEl.textContent.trim() : '';
+        const combined = `${rawName} ${rawDesc}`.toLowerCase();
+
+        const limitMatch = combined.match(/\b(80|90|100|110|120|130)\b/);
+        const speedLimit = limitMatch ? Number(limitMatch[1]) : 120;
+
+        let type = 'speed_cam';
+        if (combined.includes('average') || combined.includes('μέση') || combined.includes('avg')) {
+          type = 'average_zone';
+        } else if (combined.includes('portable') || combined.includes('mobile') || combined.includes('φορητ')) {
+          type = 'portable_zone';
+        } else if (combined.includes('info') || combined.includes('traffic') || combined.includes('κυκλοφορ')) {
+          type = 'info_only';
+        }
+
+        parsed.push({
+          id: 'gpx-' + Date.now() + '-' + i,
+          name: rawDesc ? `${rawName} (${rawDesc})` : rawName,
+          lat: Number(lat.toFixed(6)),
+          lng: Number(lon.toFixed(6)),
+          bearing: 0,
+          tolerance: 180,
+          speedLimit,
+          alertDist: type === 'portable_zone' ? 1600 : 1200,
+          type
+        });
+      });
+
+      return parsed;
+    }
+
+    document.getElementById('file-import-gpx').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const gpxPoints = parseGpxText(event.target.result);
+          if (gpxPoints.length === 0) {
+            alert('Δεν βρέθηκαν σημεία (<wpt>) μέσα στο αρχείο GPX.');
+            return;
+          }
+
+          let addedCount = 0;
+          gpxPoints.forEach(gp => {
+            const exists = points.some(p => getDistanceMeters(p.lat, p.lng, gp.lat, gp.lng) < 15);
+            if (!exists) {
+              points.push(gp);
+              addedCount++;
+            }
+          });
+
+          savePoints();
+          renderMarkersOnMap();
+          renderPointsList();
+          alert(`Βρέθηκαν ${gpxPoints.length} σημεία στο GPX. Προστέθηκαν ${addedCount} νέα σημεία στη βάση!`);
+        } catch (err) {
+          alert('Σφάλμα κατά την ανάγνωση του GPX: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-reset-demo').addEventListener('click', () => {
+      points = [...DEFAULT_POINTS];
+      savePoints();
+      renderMarkersOnMap();
+      renderPointsList();
+    });
+
+    // --- SERVICE WORKER REGISTRATION ---
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.log('SW registration info:', err.message);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
