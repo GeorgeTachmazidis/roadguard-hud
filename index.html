@@ -69,7 +69,6 @@
       background: #e2e8f0;
     }
 
-    /* Σκούρο φίλτρο μόνο όταν ενεργοποιηθεί το night-map */
     body.night-map .leaflet-tile-pane {
       filter: invert(92%) hue-rotate(180deg) brightness(92%) contrast(92%);
     }
@@ -268,6 +267,7 @@
     button:active { transform: scale(0.96); }
 
     .btn-add { background: var(--accent-blue); color: #082f49; font-size: 1rem; }
+    .btn-dest { background: var(--accent-teal); color: #042f2e; font-size: 0.95rem; }
     .btn-sim { background: #1e293b; color: var(--text-main); border: 1px solid #334155; }
     .btn-menu { background: #1e293b; color: var(--text-main); border: 1px solid #334155; }
 
@@ -391,7 +391,7 @@
     .range-row {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
 
     input[type="range"] {
@@ -438,7 +438,7 @@
 
   <div id="map-container">
     <div class="map-top-bar">
-      <div class="map-hint">💡 Κλικ στον χάρτη για προσθήκη</div>
+      <div class="map-hint">📌 Κλικ στον χάρτη για ΠΡΟΟΡΙΣΜΟ</div>
       <button type="button" class="btn-map-theme" id="btn-toggle-map-theme">🌙 Σκούρος Χάρτης</button>
     </div>
     <div id="map"></div>
@@ -474,7 +474,7 @@
     </div>
   </div>
 
-  <!-- Modal 1: Λίστα Βάσης, Προορισμοί, JSON, GPX & Ήχος -->
+  <!-- Modal 1: Λίστα Βάσης, Χειρόγραφος Προορισμός, JSON, GPX & Ήχος -->
   <div id="modal-list" class="modal-overlay">
     <div class="modal-content">
       <div class="modal-header">
@@ -482,12 +482,19 @@
         <button class="btn-menu btn-sm" id="btn-close-list">✕ Κλείσιμο</button>
       </div>
 
-      <!-- Γρήγορη προσθήκη προορισμού από συντεταγμένες Google Maps -->
-      <div class="form-group" style="background: var(--card-bg); padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-color);">
-        <label>🎯 Νέος Προορισμός / Σημείο από Συντεταγμένες</label>
+      <!-- Χειρόγραφη καταχώρηση ΠΡΟΟΡΙΣΜΟΣ -->
+      <div class="form-group" style="background: var(--card-bg); padding: 12px; border-radius: 12px; border: 1px solid #0d9488;">
+        <label style="color: #5eead4;">🎯 ΠΡΟΟΡΙΣΜΟΣ: (Χειρόγραφη καταχώρηση)</label>
+        <div class="range-row" style="margin-bottom: 8px;">
+          <input type="text" id="manual-dest-name" placeholder="π.χ. Βόλος — Καφέ Κέντρο ή Καβάλα — Ταβέρνα" />
+        </div>
         <div class="range-row">
-          <input type="text" id="paste-coords" placeholder="π.χ. 39.3621, 22.9422 ή link χάρτη" />
-          <button type="button" class="btn-add btn-sm" id="btn-parse-coords">Ορισμός</button>
+          <button type="button" class="btn-dest btn-sm" id="btn-add-dest-map-center" style="flex:1;">
+            📌 Στο κέντρο χάρτη
+          </button>
+          <button type="button" class="btn-menu btn-sm" id="btn-add-dest-gps" style="flex:1; border-color:#14b8a6; color:#5eead4;">
+            📍 Στη θέση μου
+          </button>
         </div>
       </div>
 
@@ -567,14 +574,17 @@
       <input type="hidden" id="edit-lng" />
 
       <div class="form-group">
-        <label>Ονομασία / Περιγραφή</label>
+        <label>ΠΡΟΟΡΙΣΜΟΣ / Ονομασία</label>
         <input type="text" id="edit-name" placeholder="π.χ. Βόλος — Καφέ Κέντρο ή ΠΑΘΕ — Κόμβος" />
+        <small style="color: var(--text-muted); display:block; margin-top:4px;">
+          💡 Μπορείτε να σύρετε την πινέζα απευθείας στον χάρτη για ακριβές στίγμα.
+        </small>
       </div>
 
       <div class="form-group">
         <label>Τύπος Σημείου / Ελέγχου</label>
         <select id="edit-type">
-          <option value="destination">🎯 ΠΡΟΟΡΙΣΜΟΣ ΕΡΓΑΣΙΑΣ (Ειδοποίηση άφιξης)</option>
+          <option value="destination">🎯 ΠΡΟΟΡΙΣΜΟΣ: Εργασίας (Ειδοποίηση άφιξης)</option>
           <option value="speed_cam">🔴 Σταθερή Κάμερα / Ραντάρ (Ειδοποίηση)</option>
           <option value="portable_zone">🟠 Ζώνη Φορητού Ραντάρ (Ειδοποίηση)</option>
           <option value="average_zone">🟣 Ζώνη Μέσης Ταχύτητας (Ειδοποίηση)</option>
@@ -603,8 +613,8 @@
       </div>
 
       <div class="form-group">
-        <label>Απόσταση Ειδοποίησης: <span id="lbl-dist" style="color:#38bdf8;">1200 μ.</span></label>
-        <input type="range" id="edit-dist" min="300" max="3000" step="100" value="1200" style="width:100%;" />
+        <label>Απόσταση Ειδοποίησης: <span id="lbl-dist" style="color:#38bdf8;">600 μ.</span></label>
+        <input type="range" id="edit-dist" min="300" max="3000" step="100" value="600" style="width:100%;" />
       </div>
 
       <button class="btn-add" id="btn-save-point" style="width:100%; margin-top:8px;">💾 Αποθήκευση Αλλαγών</button>
@@ -615,7 +625,7 @@
 
   <script>
     const TYPE_LABELS = {
-      destination: 'Προορισμός',
+      destination: 'ΠΡΟΟΡΙΣΜΟΣ',
       speed_cam: 'Σταθερό Ραντάρ',
       portable_zone: 'Ζώνη Φορητού',
       average_zone: 'Μέση Ταχύτητα',
@@ -668,6 +678,7 @@
     let selectedIds = new Set();
     let currentPos = { lat: 40.6520, lng: 22.8620, speed: 0, heading: 0 };
     let selectedSpeedLimit = 120;
+    let draftMarker = null;
 
     // --- ΘΕΜΑ ΧΑΡΤΗ (ΛΕΥΚΟΣ / ΣΚΟΥΡΟΣ) ---
     function syncMapThemeUI() {
@@ -735,10 +746,11 @@
     }
     renderMarkersOnMap();
 
+    // Πινάρισμα με κλικ στον χάρτη -> κατευθείαν ΠΡΟΟΡΙΣΜΟΣ
     map.on('click', (e) => {
       openEditModal({
         id: 'pt-' + Date.now(),
-        name: `Προορισμός (${new Date().toLocaleTimeString('el-GR', {hour:'2-digit', minute:'2-digit'})})`,
+        name: '',
         lat: Number(e.latlng.lat.toFixed(6)),
         lng: Number(e.latlng.lng.toFixed(6)),
         bearing: currentPos.heading || 0,
@@ -933,7 +945,6 @@
         }
       });
 
-      // Αυτόματη αφαίρεση προορισμών μόλις φτάσεις (<50μ.)
       if (arrivedDestIds.length > 0) {
         const arrivedSet = new Set(arrivedDestIds.map(p => p.id));
         points = points.filter(p => !arrivedSet.has(p.id));
@@ -961,7 +972,7 @@
         hud.className = 'alert-dest';
         limitSign.classList.add('inactive');
         limitSign.textContent = '120';
-        alertTitle.textContent = `🎯 Προορισμός: ${closestDestAlert.name}`;
+        alertTitle.textContent = `🎯 ΠΡΟΟΡΙΣΜΟΣ: ${closestDestAlert.name}`;
         alertSub.textContent = `Σε ${closestDestAlert.distance} μ. από το σημείο`;
 
         if (!spokenAlerts.has(closestDestAlert.id)) {
@@ -1002,7 +1013,7 @@
       );
     }
 
-    // --- ΓΡΗΓΟΡΗ ΚΑΤΑΧΩΡΗΣΗ ---
+    // --- ΓΡΗΓΟΡΗ ΚΑΤΑΧΩΡΗΣΗ ΣΗΜΕΙΟΥ ΣΤΗ ΘΕΣΗ ---
     document.getElementById('btn-add-point').addEventListener('click', () => {
       const newPoint = {
         id: 'pt-' + Date.now(),
@@ -1026,28 +1037,23 @@
       setTimeout(() => btn.textContent = oldText, 1500);
     });
 
-    // --- ΕΠΙΚΟΛΛΗΣΗ ΣΥΝΤΕΤΑΓΜΕΝΩΝ / LINK GOOGLE MAPS ---
-    document.getElementById('btn-parse-coords').addEventListener('click', () => {
-      const raw = document.getElementById('paste-coords').value.trim();
-      if (!raw) return;
+    // --- ΧΕΙΡΟΓΡΑΦΗ ΚΑΤΑΧΩΡΗΣΗ ΠΡΟΟΡΙΣΜΟΥ ---
+    function createManualDestination(useCurrentGps) {
+      const inputEl = document.getElementById('manual-dest-name');
+      const typedName = inputEl.value.trim();
+      const center = useCurrentGps
+        ? { lat: currentPos.lat, lng: currentPos.lng }
+        : map.getCenter();
 
-      const match = raw.match(/(-?\d{1,2}\.\d+)[,\s]+(-?\d{1,3}\.\d+)/);
-      if (!match) {
-        alert('Δεν αναγνωρίστηκαν συντεταγμένες (π.χ. 39.3621, 22.9422).');
-        return;
-      }
-
-      const lat = Number(parseFloat(match[1]).toFixed(6));
-      const lng = Number(parseFloat(match[2]).toFixed(6));
-      document.getElementById('paste-coords').value = '';
+      inputEl.value = '';
       document.getElementById('modal-list').style.display = 'none';
-      map.setView([lat, lng], 16);
+      map.setView([center.lat, center.lng], 16);
 
       openEditModal({
         id: 'pt-' + Date.now(),
-        name: 'Προορισμός Εργασίας',
-        lat,
-        lng,
+        name: typedName || '',
+        lat: Number(center.lat.toFixed(6)),
+        lng: Number(center.lng.toFixed(6)),
         bearing: 0,
         tolerance: 180,
         speedLimit: 120,
@@ -1055,15 +1061,36 @@
         type: 'destination',
         isNew: true
       });
+    }
+
+    document.getElementById('btn-add-dest-map-center').addEventListener('click', () => {
+      createManualDestination(false);
     });
 
-    // --- MODAL ΕΠΕΞΕΡΓΑΣΙΑΣ ---
+    document.getElementById('btn-add-dest-gps').addEventListener('click', () => {
+      createManualDestination(true);
+    });
+
+    // --- MODAL ΕΠΕΞΕΡΓΑΣΙΑΣ ΜΕ ΣΥΡΟΜΕΝΗ ΠΙΝΕΖΑ ---
+    function clearDraftMarker() {
+      if (draftMarker) {
+        map.removeLayer(draftMarker);
+        draftMarker = null;
+      }
+    }
+
     function openEditModal(pt) {
-      document.getElementById('edit-modal-title').textContent = pt.isNew ? 'Νέο Σημείο στον Χάρτη' : 'Επεξεργασία Σημείου';
+      clearDraftMarker();
+
+      const isDest = (pt.type || 'destination') === 'destination';
+      document.getElementById('edit-modal-title').textContent = pt.isNew
+        ? (isDest ? 'Νέος ΠΡΟΟΡΙΣΜΟΣ:' : 'Νέο Σημείο στον Χάρτη')
+        : 'Επεξεργασία Σημείου';
+
       document.getElementById('edit-id').value = pt.id;
       document.getElementById('edit-lat').value = pt.lat;
       document.getElementById('edit-lng').value = pt.lng;
-      document.getElementById('edit-name').value = pt.name;
+      document.getElementById('edit-name').value = pt.name || '';
       document.getElementById('edit-type').value = pt.type || 'destination';
 
       selectedSpeedLimit = pt.speedLimit || 120;
@@ -1075,11 +1102,20 @@
       document.getElementById('edit-bearing').value = bearingVal;
       document.getElementById('lbl-bearing').textContent = `${bearingVal}°`;
 
-      const distVal = pt.alertDist || 1200;
+      const distVal = pt.alertDist || (isDest ? 600 : 1200);
       document.getElementById('edit-dist').value = distVal;
       document.getElementById('lbl-dist').textContent = `${distVal} μ.`;
 
+      // Συρόμενη πινέζα πάνω στον χάρτη για ακριβές πινάρισμα
+      draftMarker = L.marker([pt.lat, pt.lng], { draggable: true }).addTo(map);
+      draftMarker.on('dragend', () => {
+        const pos = draftMarker.getLatLng();
+        document.getElementById('edit-lat').value = Number(pos.lat.toFixed(6));
+        document.getElementById('edit-lng').value = Number(pos.lng.toFixed(6));
+      });
+
       document.getElementById('modal-edit').style.display = 'block';
+      setTimeout(() => document.getElementById('edit-name').focus(), 80);
     }
 
     document.querySelectorAll('.speed-pill').forEach(btn => {
@@ -1108,9 +1144,13 @@
     document.getElementById('btn-save-point').addEventListener('click', () => {
       const id = document.getElementById('edit-id').value;
       const type = document.getElementById('edit-type').value;
+      const fallbackName = type === 'destination'
+        ? `Προορισμός (${new Date().toLocaleTimeString('el-GR', {hour:'2-digit', minute:'2-digit'})})`
+        : 'Σημείο Ελέγχου';
+
       const updated = {
         id,
-        name: document.getElementById('edit-name').value.trim() || 'Σημείο Εργασίας',
+        name: document.getElementById('edit-name').value.trim() || fallbackName,
         lat: Number(document.getElementById('edit-lat').value),
         lng: Number(document.getElementById('edit-lng').value),
         type,
@@ -1127,6 +1167,7 @@
         points.push(updated);
       }
 
+      clearDraftMarker();
       savePoints();
       renderMarkersOnMap();
       renderPointsList();
@@ -1134,6 +1175,7 @@
     });
 
     document.getElementById('btn-close-edit').addEventListener('click', () => {
+      clearDraftMarker();
       document.getElementById('modal-edit').style.display = 'none';
     });
 
@@ -1155,7 +1197,6 @@
       document.getElementById('points-count').textContent = points.length;
       list.innerHTML = '';
 
-      // Καθαρισμός selectedIds που δεν υπάρχουν πλέον
       const validIds = new Set(points.map(p => p.id));
       selectedIds.forEach(id => { if (!validIds.has(id)) selectedIds.delete(id); });
       updateSelectedDeleteButton();
@@ -1164,7 +1205,7 @@
         const div = document.createElement('div');
         div.className = `point-item ${pt.type || 'speed_cam'}`;
         const metaText = pt.type === 'destination'
-          ? `Προορισμός • Ειδοποίηση: ${pt.alertDist}μ.`
+          ? `ΠΡΟΟΡΙΣΜΟΣ • Ειδοποίηση: ${pt.alertDist}μ.`
           : `${TYPE_LABELS[pt.type] || 'Ραντάρ'} • Όριο: <b>${pt.speedLimit}</b> km/h • Πορεία: ${pt.bearing}° • Ακτίνα: ${pt.alertDist}μ.`;
 
         const isChecked = selectedIds.has(pt.id) ? 'checked' : '';
