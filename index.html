@@ -67,6 +67,7 @@
       width: 100%;
       height: 100%;
       background: #e2e8f0;
+      touch-action: none;
     }
 
     body.night-map .leaflet-tile-pane {
@@ -108,6 +109,26 @@
       font-size: 0.8rem;
       font-weight: 700;
       flex-shrink: 0;
+    }
+
+    .btn-recenter {
+      display: none;
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      z-index: 500;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--accent-blue);
+      color: #ffffff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .btn-recenter.visible {
+      display: inline-flex;
     }
 
     #hud-panel {
@@ -441,6 +462,7 @@
       <div class="map-hint">📌 Κλικ στον χάρτη για ΠΡΟΟΡΙΣΜΟ</div>
       <button type="button" class="btn-map-theme" id="btn-toggle-map-theme">🌙 Σκούρος Χάρτης</button>
     </div>
+    <button type="button" class="btn-recenter" id="btn-recenter">🎯 Κέντρο μου</button>
     <div id="map"></div>
   </div>
 
@@ -679,6 +701,7 @@
     let currentPos = { lat: 40.6520, lng: 22.8620, speed: 0, heading: 0 };
     let selectedSpeedLimit = 120;
     let draftMarker = null;
+    let followUser = true;
 
     // --- ΘΕΜΑ ΧΑΡΤΗ (ΛΕΥΚΟΣ / ΣΚΟΥΡΟΣ) ---
     function syncMapThemeUI() {
@@ -700,6 +723,24 @@
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19
     }).addTo(map);
+
+    const recenterBtn = document.getElementById('btn-recenter');
+
+    function setFollowMode(enabled) {
+      followUser = enabled;
+      recenterBtn.classList.toggle('visible', !followUser);
+    }
+
+    // Όταν ο χρήστης σύρει ή ζουμάρει χειροκίνητα, σταματάει το αυτόματο τράβηγμα πίσω
+    map.on('dragstart', () => setFollowMode(false));
+    map.on('zoomstart', (e) => {
+      if (e && e.originalEvent) setFollowMode(false);
+    });
+
+    recenterBtn.addEventListener('click', () => {
+      setFollowMode(true);
+      map.setView([currentPos.lat, currentPos.lng], Math.max(map.getZoom(), 14), { animate: true });
+    });
 
     function refreshMapSize() {
       setTimeout(() => map.invalidateSize(), 150);
@@ -748,6 +789,7 @@
 
     // Πινάρισμα με κλικ στον χάρτη -> κατευθείαν ΠΡΟΟΡΙΣΜΟΣ
     map.on('click', (e) => {
+      setFollowMode(false);
       openEditModal({
         id: 'pt-' + Date.now(),
         name: '',
@@ -889,7 +931,9 @@
       };
 
       carMarker.setLatLng([lat, lng]);
-      map.panTo([lat, lng], { animate: true, duration: 0.5 });
+      if (followUser) {
+        map.panTo([lat, lng], { animate: true, duration: 0.5 });
+      }
 
       document.getElementById('speed-display').textContent = currentPos.speed;
       document.getElementById('heading-badge').textContent = `Πορεία: ${currentPos.heading}°`;
@@ -1047,6 +1091,9 @@
 
       inputEl.value = '';
       document.getElementById('modal-list').style.display = 'none';
+      if (!useCurrentGps) {
+        setFollowMode(false);
+      }
       map.setView([center.lat, center.lng], 16);
 
       openEditModal({
@@ -1106,7 +1153,6 @@
       document.getElementById('edit-dist').value = distVal;
       document.getElementById('lbl-dist').textContent = `${distVal} μ.`;
 
-      // Συρόμενη πινέζα πάνω στον χάρτη για ακριβές πινάρισμα
       draftMarker = L.marker([pt.lat, pt.lng], { draggable: true }).addTo(map);
       draftMarker.on('dragend', () => {
         const pos = draftMarker.getLatLng();
@@ -1266,6 +1312,7 @@
     window.focusPointOnMap = function(index) {
       const pt = points[index];
       if (!pt) return;
+      setFollowMode(false);
       document.getElementById('modal-list').style.display = 'none';
       map.setView([pt.lat, pt.lng], 16);
     };
